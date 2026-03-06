@@ -1,0 +1,165 @@
+version: '3.8'
+services:
+  eureka-server:
+    build:
+      context: ./eurekaserver
+      dockerfile: Dockerfile.optimized
+    image: service/eureka-server:1
+    container_name: eureka
+    ports:
+      - 8070:8070
+    hostname: eureka
+    networks:
+      - mynetwork
+  config-server:
+    build:
+      context: ./configserver
+      dockerfile: Dockerfile.optimized
+    image: service/config-server:1
+    container_name: configServer
+    ports:
+      - 8071:8071
+    networks:
+      - mynetwork
+  gateway-server:
+    build:
+      context: ./gatewaysever
+      dockerfile: Dockerfile.optimized
+    image: service/gateway-server:1
+    container_name: gatewayServer
+    ports:
+      - 8072:8072
+    networks:
+      - mynetwork
+  booking-service:
+    build:
+      context: ./bookingservice
+      dockerfile: Dockerfile.optimized
+    image: service/booking-service:1
+    container_name: bookingService
+    ports:
+      - 8084:8084
+    environment:
+      - spring.activemq.broker-url=tcp://activemq:61616
+      - spring.activemq.user=admin
+      - spring.activemq.password=admin
+      - spring.activemq.packages.trust-all=true
+    depends_on:
+      - config-server
+      - eureka-server
+      - db
+      - activemq
+    links:
+      - activemq
+    restart: on-failure
+    networks:
+      - mynetwork
+  inventory-service:
+    build:
+      context: ./inventoryservice
+      dockerfile: Dockerfile.optimized
+    image: service/inventory-service:1
+    container_name: inventoryService
+    ports:
+      - 8085:8085
+    environment:
+      - spring.activemq.broker-url=tcp://activemq:61616
+      - spring.activemq.user=admin
+      - spring.activemq.password=admin
+      - spring.activemq.packages.trust-all=true
+    depends_on:
+      - config-server
+      - eureka-server
+      - db
+      - activemq
+    links:
+      - activemq
+    restart: on-failure
+    networks:
+      - mynetwork
+  payment-service:
+    build:
+      context: ./paymentservice
+      dockerfile: Dockerfile.optimized
+    image: service/payment-service:2
+    container_name: paymentService
+    ports:
+      - 8087:8087
+    environment:
+      - spring.activemq.broker-url=tcp://activemq:61616
+      - spring.activemq.user=admin
+      - spring.activemq.password=admin
+      - spring.activemq.packages.trust-all=true
+    depends_on:
+      - config-server
+      - eureka-server
+      - db
+      - activemq
+    links:
+      - activemq
+    restart: on-failure
+    networks:
+      - mynetwork
+  admin-service:
+    build:
+      context: ./adminservice
+      dockerfile: Dockerfile.optimized
+    image: service/admin-service:1
+    container_name: adminService
+    ports:
+      - 8086:8086
+    depends_on:
+      - config-server
+      - eureka-server
+      - db
+    restart: on-failure
+    networks:
+      - mynetwork
+  auth-service:
+    build:
+      context: ./authservice
+      dockerfile: Dockerfile.optimized
+    image: service/auth-service:1
+    container_name: authService
+    ports:
+      - 8088:8088
+    depends_on:
+      - config-server
+      - eureka-server
+      - db
+    restart: on-failure
+    networks:
+      - mynetwork
+  db:
+    image: postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=mysecretpassword
+      - POSTGRES_DB=postgres
+    ports:
+      - "2022:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - mynetwork
+  activemq:
+    image: webcenter/activemq:5.14.3
+    container_name: activemq
+    environment:
+      - spring.activemq.broker-url=tcp://activemq:61616
+      - spring.activemq.user=admin
+      - spring.activemq.password=admin
+      - spring.activemq.packages.trust-all=true
+    volumes:
+      - "./configserver/activemq/activemq.xml:/conf/activemq.xml"
+    ports:
+      - "61616:61616" # broker (admin:adminactivemq)(amq:amq)
+      - "8161:8161"   # web    http://boot2docker:8161/admin (admin:admin)
+    networks:
+      - mynetwork
+networks:
+  mynetwork:
+    driver: bridge
+volumes:
+  postgres-data:
+    driver: local

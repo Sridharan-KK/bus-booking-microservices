@@ -1,0 +1,28 @@
+package com.cbt.inventoryservice;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+
+@Component
+public class AuthService {
+
+    @Autowired
+    private WebClient webClient;
+
+    public boolean validateAdmin(String token) {
+        try {
+            Boolean isAdmin = webClient.post()
+                .uri("http://gateway-server:8072/auth-service/api/v1/validateAdmin")
+                .bodyValue("{\"token\":\"" + token + "\"}")
+                .header("Content-Type", "application/json")
+                .retrieve()
+                .bodyToMono(Boolean.class)
+                .block();
+            
+            return isAdmin != null && isAdmin;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+}
